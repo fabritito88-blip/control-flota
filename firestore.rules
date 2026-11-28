@@ -1,0 +1,33 @@
+rules_version = '2';
+// Acceso solo para los correos que estén en la colección "usuarios" (id del documento = correo en minúsculas).
+//   rol "admin"  → todo, incluidos sueldos y deudas, y puede dar o quitar accesos
+//   rol "editor" → lee y registra camiones, choferes, viajes, gastos, entregas y mantenimiento
+//   rol "lector" → solo mira
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function email() { return request.auth.token.email.lower(); }
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function userDoc() { return /databases/$(database)/documents/usuarios/$(email()); }
+    function member() { return signedIn() && exists(userDoc()); }
+    function rol() { return get(userDoc()).data.rol; }
+    function isAdmin() { return member() && rol() == 'admin'; }
+    function canWrite() { return member() && rol() in ['admin', 'editor']; }
+
+    match /usuarios/{correo} {
+      allow read: if signedIn() && (correo == email() || isAdmin());
+      allow write: if isAdmin()
+        && (request.resource == null || request.resource.data.rol in ['admin', 'editor', 'lector']);
+    }
+
+    // Datos privados: solo administradores.
+    match /sueldos/{id} { allow read, write: if isAdmin(); }
+    match /sueldos_base/{id} { allow read, write: if isAdmin(); }
+    match /deudas/{id} { allow read, write: if isAdmin(); }
+
+    // Datos de la flota.
+    match /{col}/{id} {
+      allow read: if member() && col in ['camiones', 'conductores', 'viajes', 'gastos', 'entregas', 'mantenimientos', 'config'];
+      allow write: if canWrite() && col in ['camiones', 'conductores', 'viajes', 'gastos', 'entregas', 'mantenimientos', 'config'];
+    }
+  }
+}
