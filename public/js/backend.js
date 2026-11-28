@@ -7,7 +7,8 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, connectFirestoreEmulator
+  collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, connectFirestoreEmulator,
+  getDocFromServer, writeBatch
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const $ = s => document.querySelector(s);
@@ -146,6 +147,32 @@ function openUsers() {
   }, () => {});
 }
 
+/* Sin acceso. Si la app todavía no tiene administrador, el primero que entra puede reclamarlo (una sola vez). */
+async function noAccess(user, email) {
+  let libre = false;
+  try { libre = !(await getDocFromServer(doc(fs, 'sistema', 'arranque'))).exists(); } catch (e) { /* sin señal */ }
+  if (libre) {
+    gate(`<p>Todavía no hay administrador en esta app.</p><p class="muted">Si eres el dueño, quédate como administrador con <b>${esc(email)}</b>. Solo el primero puede hacerlo.</p>
+      <button type="button" class="btn primary" id="claimBtn">Ser el administrador</button>
+      <button type="button" class="btn" id="otherBtn">Usar otra cuenta</button><p class="err" id="claimErr" hidden></p>`);
+    $('#claimBtn').onclick = async () => {
+      $('#claimBtn').disabled = true;
+      try {
+        const b = writeBatch(fs);
+        b.set(doc(fs, 'usuarios', email), { rol: 'admin', nombre: user.displayName || email, creado: Date.now() });
+        b.set(doc(fs, 'sistema', 'arranque'), { admin: email, fecha: Date.now() });
+        await b.commit();
+      } catch (e) {
+        const er = $('#claimErr'); er.textContent = 'No se pudo. Puede que otra persona ya sea el administrador.'; er.hidden = false;
+      }
+    };
+  } else {
+    gate(`<p>La cuenta <b>${esc(email)}</b> todavía no tiene acceso.</p><p class="muted">Pide al administrador que te agregue en «Usuarios».</p>
+      <button type="button" class="btn" id="otherBtn">Usar otra cuenta</button>`);
+  }
+  $('#otherBtn').onclick = () => signOut(auth).then(() => location.reload());
+}
+
 /* ---------- arranque ---------- */
 async function start() {
   let cfg;
@@ -170,9 +197,7 @@ async function start() {
       if (!s.exists()) {
         if (s.metadata.fromCache) return; // esperar respuesta del servidor
         me = null; renderUserBox();
-        gate(`<p>La cuenta <b>${esc(email)}</b> todavía no tiene acceso.</p><p class="muted">Pide al administrador que te agregue en «Usuarios».</p>
-          <button type="button" class="btn" id="otherBtn">Usar otra cuenta</button>`);
-        $('#otherBtn').onclick = () => signOut(auth).then(() => location.reload());
+        noAccess(user, email);
         return;
       }
       const d = s.data(), prevRol = me && me.rol;

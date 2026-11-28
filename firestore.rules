@@ -13,10 +13,22 @@ service cloud.firestore {
     function isAdmin() { return member() && rol() == 'admin'; }
     function canWrite() { return member() && rol() in ['admin', 'editor']; }
 
+    function arranque() { return /databases/$(database)/documents/sistema/arranque; }
+
     match /usuarios/{correo} {
       allow read: if signedIn() && (correo == email() || isAdmin());
       allow write: if isAdmin()
         && (request.resource == null || request.resource.data.rol in ['admin', 'editor', 'lector']);
+      // Primer administrador: solo mientras no exista sistema/arranque, y creándolo en la misma operación.
+      allow create: if signedIn() && correo == email() && request.resource.data.rol == 'admin'
+        && !exists(arranque()) && existsAfter(arranque());
+    }
+
+    // Marca de que la app ya tiene dueño. Se crea una sola vez y nadie la puede cambiar ni borrar.
+    match /sistema/arranque {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.admin == email()
+        && getAfter(/databases/$(database)/documents/usuarios/$(email())).data.rol == 'admin';
     }
 
     // Datos privados: solo administradores.
