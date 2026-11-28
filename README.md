@@ -12,9 +12,9 @@ La app empieza vacía.
 2. **Login con Google**: *Compilación → Authentication → Comenzar → Google → Habilitar*.
 3. **Base de datos**: *Compilación → Firestore Database → Crear base de datos* → modo **producción**,
    región cercana (por ejemplo `southamerica-east1`).
-4. **Tu acceso de administrador**: en Firestore → *Iniciar colección* → ID `usuarios`.
-   - ID del documento: tu correo de Google **en minúsculas** (ej. `nombre@gmail.com`)
-   - Campos: `rol` (string) = `admin`, `nombre` (string) = tu nombre.
+4. **Tu acceso de administrador**: después de publicar, abre la app y entra con tu cuenta de Google.
+   Como todavía no hay administrador, aparece el botón **«Ser el administrador»**. Solo el primero
+   puede usarlo; después queda bloqueado. Hazlo en cuanto publiques.
 5. **Publicar** (en una computadora con Node.js):
    ```bash
    npm install -g firebase-tools
@@ -22,11 +22,11 @@ La app empieza vacía.
    ```bash
    firebase login
    ```
-   Cambia `TU-PROYECTO` en `.firebaserc` por el ID de tu proyecto y luego:
+   Desde la carpeta del proyecto (ya apunta a `control-flota-22dfa`):
    ```bash
    firebase deploy
    ```
-   Esto sube la app y las reglas de seguridad. La dirección queda como `https://TU-PROYECTO.web.app`.
+   Esto sube la app y las reglas de seguridad. La dirección queda como `https://control-flota-22dfa.web.app`.
 
 ## Dar acceso a otras personas
 
